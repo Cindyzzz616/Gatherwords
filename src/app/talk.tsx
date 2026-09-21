@@ -6,7 +6,7 @@ import { useSafeAreaInsets } from "react-native-safe-area-context";
 
 import { ContactCard } from "@/components/contact-card";
 import { ensureUser } from "@/lib/ensureUser";
-import { addUserContact, subscribeToUserContacts, type UserContact } from "@/lib/contacts";
+import { addUserContact, deleteUserContact, subscribeToUserContacts, type UserContact } from "@/lib/contacts";
 
 export default function TalkPage() {
   const insets = useSafeAreaInsets();
@@ -48,6 +48,15 @@ export default function TalkPage() {
     }
   }
 
+  async function deleteContact(contactId: string) {
+    try {
+      const user = await ensureUser();
+      await deleteUserContact(user.uid, contactId);
+    } catch (error) {
+      Alert.alert("Could not delete contact", error instanceof Error ? error.message : "Try again.");
+    }
+  }
+
   return (
     <View style={styles.container}>
       <ScrollView contentContainerStyle={[styles.contacts, { paddingTop: insets.top + 24 }]}>
@@ -60,6 +69,7 @@ export default function TalkPage() {
               pathname: "/talk/[contactId]",
               params: { contactId: contact.id, name: contact.name, phoneNumber: contact.phoneNumber },
             })}
+            onDelete={() => void deleteContact(contact.id)}
           />
         ))}
       </ScrollView>

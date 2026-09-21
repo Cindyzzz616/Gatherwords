@@ -1,4 +1,4 @@
-import { addDoc, collection, doc, onSnapshot, setDoc } from "firebase/firestore";
+import { addDoc, collection, deleteDoc, doc, onSnapshot, setDoc } from "firebase/firestore";
 
 import { db } from "./firebaseConfig";
 
@@ -19,6 +19,10 @@ export async function addUserContact(userId: string, name: string, phoneNumber: 
     name: trimmedName,
     phoneNumber: trimmedPhoneNumber,
   });
+}
+
+export async function deleteUserContact(userId: string, contactId: string) {
+  await deleteDoc(doc(db, "users", userId, "contacts", contactId));
 }
 
 export function subscribeToUserContacts(

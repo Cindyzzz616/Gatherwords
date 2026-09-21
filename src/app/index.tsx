@@ -139,6 +139,23 @@ export default function Index() {
           style={styles.settingsIcon}
         />
       </Pressable>
+      <Pressable
+        accessibilityRole="button"
+        accessibilityLabel="Open library"
+        onPress={() => router.push("/library")}
+        style={({ pressed }) => [
+          styles.settingsButton,
+          { right: insets.right + 16, bottom: insets.bottom + 16 },
+          pressed && styles.settingsPressed,
+        ]}
+      >
+        <SymbolView
+          name={{ ios: "rectangle.stack", android: "filter_none", web: "filter_none" }}
+          size={26}
+          tintColor="#262626"
+          style={styles.settingsIcon}
+        />
+      </Pressable>
     </View>
   );
 }

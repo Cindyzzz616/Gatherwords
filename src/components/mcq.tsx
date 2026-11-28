@@ -14,8 +14,5 @@ export function Mcq({ activity, answer, revealed, onAnswer }: {
         revealed && answer === choice && choice !== activity.answer && styles.wrong]}>
       <Text style={styles.text}>{choice}</Text>
     </Pressable>)}
-    {revealed && <Text accessibilityLiveRegion="polite" style={styles.feedback}>
-      {answer === activity.answer ? "Correct!" : `Answer: ${activity.answer}`} {activity.explanation}
-    </Text>}
   </View>;
 }

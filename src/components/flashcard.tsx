@@ -13,13 +13,11 @@ export function Flashcard({ activity, revealed, onReveal, onRate }: {
     <>
       <Pressable
         accessibilityRole="button"
-        accessibilityLabel={revealed ? "Flashcard answer" : "Flip flashcard"}
-        onPress={onReveal}
+        accessibilityLabel={revealed ? "Next activity" : "Flip flashcard"}
+        onPress={revealed ? onRate : onReveal}
         style={styles.card}
       >
-        <Text style={styles.cardSideLabel}>
-          {revealed ? activity.answerLanguage : activity.promptLanguage}
-        </Text>
+        {revealed ? <Text style={styles.cardSideLabel}>{activity.answerLanguage}</Text> : null}
         <Text style={styles.prompt}>
           {revealed ? activity.answer : activity.prompt}
         </Text>

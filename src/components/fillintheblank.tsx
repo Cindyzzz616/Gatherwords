@@ -13,9 +13,12 @@ export function FillInTheBlank({ activity, revealed, onAnswer }: {
     {activity.hint ? <Text style={styles.hint}>{activity.hint}</Text> : null}
     <TextInput accessibilityLabel="Missing word or phrase" placeholder="Your answer" placeholderTextColor="#525252"
       value={text} onChangeText={setText} editable={!revealed} autoCorrect={false}
-      style={styles.input} onSubmitEditing={() => { if (text.trim()) onAnswer(text); }} />
+      style={[styles.input, revealed && (correct ? styles.correct : styles.wrong)]}
+      onSubmitEditing={() => { if (text.trim()) onAnswer(text); }} />
     {!revealed && <Pressable accessibilityRole="button" disabled={!text.trim()}
       onPress={() => onAnswer(text)} style={styles.choice}><Text style={styles.text}>Check answer</Text></Pressable>}
-    {revealed && <Text style={styles.feedback}>{correct ? "Correct! " : ""}Answer: {activity.answer}. {activity.explanation}</Text>}
+    {revealed && !correct && <Text style={styles.feedback}>
+      Answer: {activity.answer}{activity.explanation ? ` ${activity.explanation}` : ""}
+    </Text>}
   </View>;
 }

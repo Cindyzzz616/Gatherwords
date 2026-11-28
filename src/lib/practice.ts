@@ -20,7 +20,7 @@ export type PracticeActivity = {
   explanation: string;
   choices: string[];
   fillBlankKey?: string;
-  promptLanguage?: string;
+  promptLanguage: LanguageCode;
   answerLanguage?: string;
   hint?: string;
 };
@@ -132,12 +132,10 @@ function promptFor(pair: PracticePair, direction: Direction) {
   return direction === "target-to-native" ? pair.targetText : pair.nativeText;
 }
 
-function promptLanguageFor(pair: PracticePair, direction: Direction) {
-  return languageName(
-    direction === "target-to-native"
-      ? pair.targetLanguage
-      : pair.nativeLanguage,
-  );
+function promptLanguageFor(pair: PracticePair, direction: Direction): LanguageCode {
+  return direction === "target-to-native"
+    ? pair.targetLanguage
+    : pair.nativeLanguage;
 }
 
 function answerLanguageFor(pair: PracticePair, direction: Direction) {
@@ -198,7 +196,8 @@ function createMultipleChoice(
 
   return {
     kind: "mcq",
-    prompt: `Translate into ${answerLanguageFor(pair, direction)}: ${promptFor(pair, direction)}`,
+    prompt: promptFor(pair, direction),
+    promptLanguage: promptLanguageFor(pair, direction),
     answer,
     explanation: "",
     choices: shuffled([answer, ...shuffled(distractors).slice(0, 3)]),
@@ -252,7 +251,7 @@ function createFillActivity(
   for (const pair of candidates) {
     const text = pair.targetText;
     const words = findWords(text);
-    const language = languageName(pair.targetLanguage);
+    const promptLanguage = pair.targetLanguage;
 
     if (words.length > 1) {
       const word = randomItem(
@@ -267,11 +266,13 @@ function createFillActivity(
       const fillBlankKey = JSON.stringify([pair.key, "word", word.index]);
       return {
         kind: "fillintheblank",
-        prompt: `Fill in the missing word in this ${language} phrase:\n${text.slice(0, word.index)}____${text.slice(word.index + word.text.length)}`,
+        prompt: `${text.slice(0, word.index)}____${text.slice(word.index + word.text.length)}`,
         answer: word.text,
         explanation: "",
         choices: [],
+        promptLanguage,
         fillBlankKey,
+        hint: `${languageName(pair.nativeLanguage)} translation: ${pair.nativeText}`,
       };
     }
 
@@ -287,6 +288,8 @@ function createFillActivity(
       );
     if (!availableIndices.length) continue;
     const hiddenIndex = randomItem(availableIndices);
+    const answer = letters[hiddenIndex];
+    if (answer === undefined) continue;
     const fillBlankKey = JSON.stringify([pair.key, "letter", hiddenIndex]);
     const maskedWord = letters
       .map((letter, index) => (index === hiddenIndex ? "_" : letter))
@@ -294,10 +297,11 @@ function createFillActivity(
 
     return {
       kind: "fillintheblank",
-      prompt: `Fill in the missing letter in this ${language} word:\n${text.slice(0, word.index)}${maskedWord}${text.slice(word.index + word.text.length)}`,
-      answer: word.text,
+      prompt: `${text.slice(0, word.index)}${maskedWord}${text.slice(word.index + word.text.length)}`,
+      answer,
       explanation: "",
       choices: [],
+      promptLanguage,
       fillBlankKey,
     };
   }

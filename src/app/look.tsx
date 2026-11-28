@@ -10,6 +10,8 @@ import { useSafeAreaInsets } from "react-native-safe-area-context";
 import { ensureUser } from "@/lib/ensureUser";
 import { addLookEncounter } from "@/lib/encounters";
 import { LANGUAGES, type LanguageCode } from "@/lib/languages";
+import type { MessageTranslation } from "@/lib/messages";
+import { translateText } from "@/lib/translateText";
 import { loadUserLanguages } from "@/lib/userLanguages";
 
 const LOOK_LANGUAGE_KEY = "look-language";
@@ -48,6 +50,7 @@ export default function LookPage() {
   const [cameraPermission, requestCameraPermission] = useCameraPermissions();
   const [languageOptions, setLanguageOptions] = useState<LanguageCode[]>(LANGUAGES.map(({ code }) => code));
   const [selectedLanguage, setSelectedLanguage] = useState<LanguageCode>("en");
+  const [nativeLanguage, setNativeLanguage] = useState<LanguageCode | null>(null);
   const [languageMenuOpen, setLanguageMenuOpen] = useState(false);
   const [imageUri, setImageUri] = useState<string | null>(null);
   const [pendingImageUri, setPendingImageUri] = useState<string | null>(null);
@@ -76,6 +79,7 @@ export default function LookPage() {
         if (active && nextLanguage) {
           setLanguageOptions(options);
           setSelectedLanguage(nextLanguage);
+          setNativeLanguage(userLanguages.nativeLanguage[0] ?? null);
         }
       } catch (error) {
         console.error("Failed to load Look language", error);
@@ -228,8 +232,39 @@ export default function LookPage() {
     setSaving(true);
     try {
       const user = await ensureUser();
-      await addLookEncounter(user.uid, selectedLanguage, selectedText);
-      Alert.alert("Saved", "The selected text was saved as an encounter.");
+      let translation: MessageTranslation | undefined;
+      let translationWarning: string | null = null;
+      if (nativeLanguage) {
+        try {
+          translation = {
+            text: await translateText(
+              selectedText,
+              selectedLanguage,
+              nativeLanguage,
+            ),
+            sourceLanguage: selectedLanguage,
+            targetLanguage: nativeLanguage,
+          };
+        } catch (error) {
+          console.error("Could not translate saved image text", error);
+          translationWarning =
+            error instanceof Error ? error.message : "Translation failed.";
+        }
+      }
+      await addLookEncounter(
+        user.uid,
+        selectedLanguage,
+        selectedText,
+        translation,
+      );
+      Alert.alert(
+        "Saved",
+        translationWarning
+          ? `The selected text was saved, but its translation was not cached: ${translationWarning}`
+          : nativeLanguage
+            ? "The selected text and its translation were saved."
+            : "The selected text was saved. Set a native language in Settings to cache its translation.",
+      );
       setSelectedBoxIds([]);
     } catch (error) {
       Alert.alert("Could not save encounter", error instanceof Error ? error.message : "Try again.");

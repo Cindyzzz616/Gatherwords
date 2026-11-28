@@ -59,7 +59,13 @@ export default function TalkPage() {
 
   return (
     <View style={styles.container}>
-      <ScrollView contentContainerStyle={[styles.contacts, { paddingTop: insets.top + 24 }]}>
+      <ScrollView
+        scrollEnabled={Platform.OS !== "web"}
+        contentContainerStyle={[
+          styles.contacts,
+          { paddingTop: insets.top + 24 },
+        ]}
+      >
         {contacts.map((contact) => (
           <ContactCard
             key={contact.id}

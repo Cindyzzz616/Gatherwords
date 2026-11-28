@@ -15,6 +15,7 @@ import { SafeAreaView } from "react-native-safe-area-context";
 import { LanguageCodeChip } from "@/components/language-code-chip";
 import { addUserEncounter } from "@/lib/encounters";
 import { ensureUser } from "@/lib/ensureUser";
+import type { MessageTranslation } from "@/lib/messages";
 import {
   LANGUAGES,
   type LanguageCode,
@@ -255,6 +256,9 @@ export default function AddPage() {
 		const field = lastEdited.current ?? (topText.trim() ? "top" : "bottom");
 		const text = field === "top" ? topText : bottomText;
 		const language = field === "top" ? targetLanguage : nativeLanguage;
+		const translatedText = field === "top" ? bottomText : topText;
+		const translationTargetLanguage =
+			field === "top" ? nativeLanguage : targetLanguage;
 		if (!language) {
 			setEncounterError(
 				"Choose a language for this text in Settings first.",
@@ -267,7 +271,17 @@ export default function AddPage() {
 		Keyboard.dismiss();
 		try {
 			const user = await ensureUser();
-			await addUserEncounter(user.uid, language, text);
+			const translation: MessageTranslation | undefined =
+				translationTargetLanguage &&
+				translatedText.trim() &&
+				!translationError
+					? {
+							text: translatedText.trim(),
+							sourceLanguage: language,
+							targetLanguage: translationTargetLanguage,
+						}
+					: undefined;
+			await addUserEncounter(user.uid, language, text, translation);
 			setSubmission({ top: text.trim(), bottom: "" });
 			setTopText("");
 			setBottomText("");

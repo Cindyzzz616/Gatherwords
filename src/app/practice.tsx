@@ -241,6 +241,7 @@ export default function PracticePage() {
 			>
 				<ScrollView
 					key={version}
+					scrollEnabled={Platform.OS !== "web"}
 					keyboardShouldPersistTaps="handled"
 					contentContainerStyle={[
 						styles.content,

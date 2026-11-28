@@ -337,6 +337,7 @@ export default function ConversationPage() {
       ) : null}
       <ScrollView
         ref={scrollView}
+        scrollEnabled={Platform.OS !== "web"}
         contentContainerStyle={styles.messages}
         onContentSizeChange={() => scrollView.current?.scrollToEnd({ animated: true })}
       >

@@ -1,5 +1,5 @@
 import { useEffect, useRef, useState } from "react";
-import { Pressable, ScrollView, StyleSheet, Text, TextInput, View } from "react-native";
+import { Platform, Pressable, ScrollView, StyleSheet, Text, TextInput, View } from "react-native";
 import { SafeAreaView } from "react-native-safe-area-context";
 import { onAuthStateChanged, type User } from "firebase/auth";
 import { router } from "expo-router";
@@ -295,7 +295,10 @@ export default function SettingsPage() {
 
   return (
     <SafeAreaView style={styles.container}>
-      <ScrollView contentContainerStyle={styles.content}>
+      <ScrollView
+        scrollEnabled={Platform.OS !== "web"}
+        contentContainerStyle={styles.content}
+      >
         {(loading || saving) && (
           <Text accessibilityLiveRegion="polite" style={styles.status}>
             {loading ? "Loading languages…" : "Saving…"}

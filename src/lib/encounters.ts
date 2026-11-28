@@ -1,11 +1,13 @@
 import { addDoc, collection } from "firebase/firestore";
 import { db } from "./firebaseConfig";
 import type { LanguageCode } from "./languages";
+import type { MessageTranslation } from "./messages";
 
 export async function addUserEncounter(
   userId: string,
   language: LanguageCode,
   text: string,
+  translation?: MessageTranslation,
 ) {
   const trimmedText = text.trim();
   if (!trimmedText) return;
@@ -15,6 +17,7 @@ export async function addUserEncounter(
     source: "add",
     text: trimmedText,
     createdAt: Date.now(),
+    ...(translation ? { translation } : {}),
   });
 }
 
@@ -23,6 +26,7 @@ export async function addListenEncounter(
   language: LanguageCode,
   text: string,
   storagePath: string,
+  translation?: MessageTranslation,
 ) {
   const trimmedText = text.trim();
   if (!trimmedText) return;
@@ -33,6 +37,7 @@ export async function addListenEncounter(
     storagePath,
     text: trimmedText,
     createdAt: Date.now(),
+    ...(translation ? { translation } : {}),
   });
 }
 
@@ -40,6 +45,7 @@ export async function addLookEncounter(
   userId: string,
   language: LanguageCode,
   text: string,
+  translation?: MessageTranslation,
 ) {
   const trimmedText = text.trim();
   if (!trimmedText) return;
@@ -50,5 +56,6 @@ export async function addLookEncounter(
     storagePath: "",
     text: trimmedText,
     createdAt: Date.now(),
+    ...(translation ? { translation } : {}),
   });
 }

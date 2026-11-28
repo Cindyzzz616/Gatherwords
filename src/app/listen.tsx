@@ -8,7 +8,9 @@ import { SafeAreaView, useSafeAreaInsets } from "react-native-safe-area-context"
 import { ensureUser } from "@/lib/ensureUser";
 import { addListenEncounter } from "@/lib/encounters";
 import { LANGUAGES, type LanguageCode } from "@/lib/languages";
+import type { MessageTranslation } from "@/lib/messages";
 import { readRecording, uploadCompressedRecording } from "@/lib/recordings";
+import { translateText } from "@/lib/translateText";
 import { loadUserLanguages } from "@/lib/userLanguages";
 
 const TRANSCRIPTION_URL = process.env.EXPO_PUBLIC_TRANSCRIPTION_URL;
@@ -26,6 +28,7 @@ export default function ListenPage() {
   const [recordingUri, setRecordingUri] = useState<string | null>(null);
   const [languageOptions, setLanguageOptions] = useState<LanguageCode[]>(LANGUAGES.map(({ code }) => code));
   const [selectedLanguage, setSelectedLanguage] = useState<LanguageCode>("en");
+  const [nativeLanguage, setNativeLanguage] = useState<LanguageCode | null>(null);
   const [languageMenuOpen, setLanguageMenuOpen] = useState(false);
 
   useEffect(() => {
@@ -50,6 +53,7 @@ export default function ListenPage() {
         if (active && nextLanguage) {
           setLanguageOptions(options);
           setSelectedLanguage(nextLanguage);
+          setNativeLanguage(userLanguages.nativeLanguage[0] ?? null);
         }
       } catch (error) {
         console.error("Failed to load Listen language", error);
@@ -153,11 +157,42 @@ export default function ListenPage() {
     setMessageKind(null);
     try {
       const user = await ensureUser();
+      let translation: MessageTranslation | undefined;
+      let translationWarning: string | null = null;
+      if (nativeLanguage) {
+        try {
+          translation = {
+            text: await translateText(
+              transcript,
+              selectedLanguage,
+              nativeLanguage,
+            ),
+            sourceLanguage: selectedLanguage,
+            targetLanguage: nativeLanguage,
+          };
+        } catch (error) {
+          console.error("Could not translate saved recording", error);
+          translationWarning =
+            error instanceof Error ? error.message : "Translation failed.";
+        }
+      }
       const storagePath = await uploadCompressedRecording(user.uid, recordingUri, selectedLanguage);
-      await addListenEncounter(user.uid, selectedLanguage, transcript, storagePath);
+      await addListenEncounter(
+        user.uid,
+        selectedLanguage,
+        transcript,
+        storagePath,
+        translation,
+      );
       setPhase("idle");
-      setMessage("Recording and transcription saved.");
-      setMessageKind("success");
+      setMessage(
+        translationWarning
+          ? `Recording and transcription saved, but translation was not cached: ${translationWarning}`
+          : nativeLanguage
+            ? "Recording, transcription, and translation saved."
+            : "Recording and transcription saved. Set a native language in Settings to cache its translation.",
+      );
+      setMessageKind(translationWarning ? "error" : "success");
       setTimeout(resetListenPage, 1600);
     } catch (error) {
       setPhase("review");

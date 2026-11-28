@@ -12,6 +12,7 @@ import {
   Alert,
   Modal,
   Pressable,
+  Platform,
   ScrollView,
   StyleSheet,
   Text,
@@ -23,6 +24,7 @@ import ReanimatedSwipeable, {
 } from "react-native-gesture-handler/ReanimatedSwipeable";
 import { SafeAreaView } from "react-native-safe-area-context";
 
+import { LanguageCodeChip } from "@/components/language-code-chip";
 import { ensureUser } from "@/lib/ensureUser";
 import { storage } from "@/lib/firebaseConfig";
 import {
@@ -43,7 +45,6 @@ type TranslationPlan = {
 	sourceLanguage: LanguageCode;
 	targetLanguage: LanguageCode;
 	targetDisplayLanguage: LanguageCode;
-	nativeDisplayLanguage: LanguageCode;
 	sourceIsNative: boolean;
 	cachedText?: string;
 };
@@ -91,9 +92,6 @@ function translationPlan(
 		targetDisplayLanguage: sourceIsNative
 			? primaryTargetLanguage
 			: sourceLanguage,
-		nativeDisplayLanguage: sourceIsNative
-			? sourceLanguage
-			: primaryNativeLanguage,
 		sourceIsNative,
 		cachedText,
 	};
@@ -124,6 +122,31 @@ function sourceName(source: LibraryEntry["source"]) {
 	}
 }
 
+function sourceIcon(source: LibraryEntry["source"]) {
+	switch (source) {
+		case "listen":
+			return {
+				ios: "waveform",
+				android: "graphic_eq",
+				web: "graphic_eq",
+			} as const;
+		case "look":
+			return {
+				ios: "viewfinder",
+				android: "document_scanner",
+				web: "document_scanner",
+			} as const;
+		case "talk":
+			return {
+				ios: "bubble.left",
+				android: "chat_bubble",
+				web: "chat_bubble",
+			} as const;
+		default:
+			return { ios: "plus", android: "add", web: "add" } as const;
+	}
+}
+
 export default function LibraryPage() {
 	const player = useAudioPlayer(null);
 	const playerStatus = useAudioPlayerStatus(player);
@@ -140,6 +163,9 @@ export default function LibraryPage() {
 	const [loadError, setLoadError] = useState<string | null>(null);
 	const [audioLoadingKey, setAudioLoadingKey] = useState<string | null>(null);
 	const [playingKey, setPlayingKey] = useState<string | null>(null);
+	const [recordingUrls, setRecordingUrls] = useState<Record<string, string>>(
+		{},
+	);
 	const [audioErrors, setAudioErrors] = useState<Record<string, string>>({});
 	const [deletingKeys, setDeletingKeys] = useState<Set<string>>(new Set());
 	const [searchText, setSearchText] = useState("");
@@ -281,6 +307,52 @@ export default function LibraryPage() {
 	}, [playerStatus.didJustFinish]);
 
 	useEffect(() => {
+		if (Platform.OS !== "web") return;
+
+		let active = true;
+		setRecordingUrls({});
+		setAudioErrors({});
+		for (const entry of entries) {
+			if (entry.source !== "listen" || !entry.storagePath) continue;
+
+			void getDownloadURL(ref(storage, entry.storagePath))
+				.then((url) => {
+					if (!active) return;
+					setRecordingUrls((current) => ({
+						...current,
+						[entry.key]: url,
+					}));
+				})
+				.catch((error) => {
+					console.error("Could not load saved recording URL", error);
+					if (!active) return;
+					setAudioErrors((current) => ({
+						...current,
+						[entry.key]:
+							error instanceof Error
+								? error.message
+								: "Could not load this recording.",
+					}));
+				});
+		}
+
+		return () => {
+			active = false;
+		};
+	}, [entries]);
+
+	useEffect(() => {
+		if (!playerStatus.error || !playingKey) return;
+
+		console.error("Could not play saved recording", playerStatus.error);
+		setAudioErrors((current) => ({
+			...current,
+			[playingKey]: playerStatus.error ?? "Could not play this recording.",
+		}));
+		setPlayingKey(null);
+	}, [playerStatus.error, playingKey]);
+
+	useEffect(() => {
 		if (
 			targetLanguageFilter !== "all" &&
 			!languages.targetLanguage.includes(targetLanguageFilter)
@@ -329,6 +401,19 @@ export default function LibraryPage() {
 			return;
 		}
 
+		const cachedUrl = recordingUrls[entry.key];
+		if (Platform.OS === "web" && cachedUrl) {
+			setAudioErrors((current) => {
+				const next = { ...current };
+				delete next[entry.key];
+				return next;
+			});
+			player.replace(cachedUrl);
+			player.play();
+			setPlayingKey(entry.key);
+			return;
+		}
+
 		setAudioErrors((current) => {
 			const next = { ...current };
 			delete next[entry.key];
@@ -337,6 +422,13 @@ export default function LibraryPage() {
 		setAudioLoadingKey(entry.key);
 		try {
 			const url = await getDownloadURL(ref(storage, entry.storagePath));
+			if (Platform.OS === "web") {
+				setRecordingUrls((current) => ({
+					...current,
+					[entry.key]: url,
+				}));
+				return;
+			}
 			player.replace(url);
 			player.play();
 			setPlayingKey(entry.key);
@@ -522,6 +614,8 @@ export default function LibraryPage() {
 					const showTranslation = Boolean(
 						plan && plan.sourceLanguage !== plan.targetLanguage,
 					);
+					const targetLanguage =
+						plan?.targetDisplayLanguage ?? entry.language;
 
 					return (
 						<ReanimatedSwipeable
@@ -552,18 +646,22 @@ export default function LibraryPage() {
 							}}
 						>
 							<View style={styles.card}>
-								<View style={styles.cardHeader}>
-									<Text style={styles.source}>
-										{sourceName(entry.source)}
-									</Text>
-									{entry.createdAt > 0 ? (
-										<Text style={styles.date}>
-											{new Date(
-												entry.createdAt,
-											).toLocaleDateString()}
-										</Text>
-									) : null}
-								</View>
+								{targetLanguage || entry.createdAt > 0 ? (
+									<View style={styles.cardHeader}>
+										{targetLanguage ? (
+											<LanguageCodeChip
+												code={targetLanguage}
+											/>
+										) : null}
+										{entry.createdAt > 0 ? (
+											<Text style={styles.date}>
+												{new Date(
+													entry.createdAt,
+												).toLocaleDateString()}
+											</Text>
+										) : null}
+									</View>
+								) : null}
 								{entry.source === "talk" ? (
 									<Text style={styles.contact}>
 										{entry.direction === "inbound"
@@ -572,22 +670,11 @@ export default function LibraryPage() {
 										{entry.contactName ?? "contact"}
 									</Text>
 								) : null}
-								<Text style={styles.sectionLabel}>
-									{plan
-										? `Target language · ${languageName(plan.targetDisplayLanguage)}`
-										: "Saved text"}
-								</Text>
 								<Text style={styles.targetText}>
 									{targetText}
 								</Text>
 								{showTranslation && plan ? (
 									<>
-										<Text style={styles.sectionLabel}>
-											Translation ·{" "}
-											{languageName(
-												plan.nativeDisplayLanguage,
-											)}
-										</Text>
 										<Text style={styles.translationText}>
 											{nativeText}
 										</Text>
@@ -612,10 +699,17 @@ export default function LibraryPage() {
 													? "Pause recording"
 													: playingKey === entry.key
 														? "Resume recording"
-														: "Play recording"
+														: recordingUrls[entry.key]
+															? "Play recording"
+															: audioErrors[entry.key]
+																? "Retry loading recording"
+																: "Preparing recording"
 											}
 											disabled={
-												audioLoadingKey === entry.key
+												audioLoadingKey === entry.key ||
+												(Platform.OS === "web" &&
+													!recordingUrls[entry.key] &&
+													!audioErrors[entry.key])
 											}
 											onPress={() =>
 												void playRecording(entry)
@@ -630,6 +724,11 @@ export default function LibraryPage() {
 											<Text style={styles.playButtonText}>
 												{audioLoadingKey === entry.key
 													? "Loading audio..."
+													: Platform.OS === "web" &&
+															!recordingUrls[entry.key]
+														? audioErrors[entry.key]
+															? "Retry audio"
+															: "Preparing audio..."
 													: playingKey === entry.key
 														? playerStatus.playing
 															? "Pause audio"
@@ -644,6 +743,22 @@ export default function LibraryPage() {
 										) : null}
 									</View>
 								) : null}
+								<View style={styles.cardFooter}>
+									<View style={styles.cardFooterSpacer} />
+									<View
+										accessible
+										accessibilityRole="image"
+										accessibilityLabel={`${sourceName(entry.source)} encounter`}
+										style={styles.sourceIconContainer}
+									>
+										<SymbolView
+											name={sourceIcon(entry.source)}
+											size={22}
+											tintColor="#262626"
+											style={styles.sourceIcon}
+										/>
+									</View>
+								</View>
 							</View>
 						</ReanimatedSwipeable>
 					);
@@ -874,20 +989,25 @@ const styles = StyleSheet.create({
 		justifyContent: "space-between",
 		marginBottom: 2,
 	},
-	source: {
-		color: "#525252",
-		fontSize: 12,
-		fontWeight: "700",
-		textTransform: "uppercase",
+	cardFooter: {
+		flexDirection: "row",
+		alignItems: "center",
 	},
+	cardFooterSpacer: { flex: 1 },
+	sourceIconContainer: {
+		width: 22,
+		height: 22,
+		alignItems: "center",
+		justifyContent: "center",
+	},
+	sourceIcon: { width: 22, height: 22 },
 	date: { color: "#A3A3A3", fontSize: 12 },
 	contact: { color: "#525252", fontSize: 13, fontWeight: "600" },
-	sectionLabel: { color: "#737373", fontSize: 11, marginTop: 4 },
 	targetText: {
 		color: "#262626",
-		fontSize: 18,
+		fontSize: 20,
 		fontWeight: "600",
-		lineHeight: 24,
+		lineHeight: 26,
 	},
 	translationText: { color: "#525252", fontSize: 15, lineHeight: 21 },
 	audioContainer: { alignItems: "flex-start", gap: 6, marginTop: 6 },

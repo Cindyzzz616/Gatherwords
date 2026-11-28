@@ -14,6 +14,7 @@ export async function addUserEncounter(
     language,
     source: "add",
     text: trimmedText,
+    createdAt: Date.now(),
   });
 }
 
@@ -31,6 +32,7 @@ export async function addListenEncounter(
     source: "listen",
     storagePath,
     text: trimmedText,
+    createdAt: Date.now(),
   });
 }
 
@@ -47,5 +49,6 @@ export async function addLookEncounter(
     source: "look",
     storagePath: "",
     text: trimmedText,
+    createdAt: Date.now(),
   });
 }

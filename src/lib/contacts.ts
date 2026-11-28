@@ -1,6 +1,7 @@
-import { addDoc, collection, deleteDoc, doc, onSnapshot, setDoc } from "firebase/firestore";
+import { addDoc, collection, deleteDoc, doc, getDoc, onSnapshot, setDoc } from "firebase/firestore";
 
 import { db } from "./firebaseConfig";
+import { parseLanguageCode, type LanguageCode } from "./languages";
 
 export type UserContact = {
   id: string;
@@ -43,4 +44,21 @@ export function subscribeToUserContacts(
 
 export async function saveContactChatId(userId: string, contactId: string, chatId: string) {
   await setDoc(doc(db, "users", userId, "contacts", contactId), { linqChatId: chatId }, { merge: true });
+}
+
+export async function loadContactInboundLanguage(userId: string, contactId: string) {
+  const snapshot = await getDoc(doc(db, "users", userId, "contacts", contactId));
+  return parseLanguageCode(snapshot.data()?.inboundLanguage);
+}
+
+export async function saveContactInboundLanguage(
+  userId: string,
+  contactId: string,
+  language: LanguageCode,
+) {
+  await setDoc(
+    doc(db, "users", userId, "contacts", contactId),
+    { inboundLanguage: language },
+    { merge: true },
+  );
 }

@@ -154,14 +154,25 @@ async def receive_linq_webhook(request: Request):
     matching_contacts = database.collection_group("contacts").where("phoneNumber", "==", sender).stream()
     stored = False
     for contact in matching_contacts:
+        contact_data = contact.to_dict() or {}
         contact.reference.set({"linqChatId": chat_id}, merge=True)
-        contact.reference.collection("messages").document(message_id).set({
+        message_data = {
             "text": text,
             "direction": "inbound",
             "status": "sent",
             "linqMessageId": message_id,
             "createdAt": int(time.time() * 1000),
-        }, merge=True)
+        }
+        message_reference = contact.reference.collection("messages").document(message_id)
+        existing_message = message_reference.get()
+        existing_data = existing_message.to_dict() or {}
+        existing_language = existing_data.get("language")
+        inbound_language = contact_data.get("inboundLanguage")
+        if isinstance(existing_language, str):
+            message_data["language"] = existing_language
+        elif isinstance(inbound_language, str):
+            message_data["language"] = inbound_language
+        message_reference.set(message_data, merge=True)
         stored = True
 
     return {"received": True, "stored": stored}

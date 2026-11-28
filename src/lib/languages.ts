@@ -6,6 +6,8 @@ export const LANGUAGES = [
   { label: "Punjabi", code: "pa" },
   { label: "Hindi", code: "hi" },
   { label: "Arabic", code: "ar" },
+  { label: "Serbian", code: "sr" },
+  { label: "Nepali", code: "ne" },
 ] as const;
 
 export type LanguageCode = (typeof LANGUAGES)[number]["code"];

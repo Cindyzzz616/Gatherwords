@@ -10,6 +10,7 @@ export function FillInTheBlank({ activity, revealed, onAnswer }: {
   const correct = text.trim().normalize("NFC").toLocaleLowerCase() === activity.answer.trim().normalize("NFC").toLocaleLowerCase();
   return <View style={styles.content}>
     <Text style={styles.prompt}>{activity.prompt}</Text>
+    {activity.hint ? <Text style={styles.hint}>{activity.hint}</Text> : null}
     <TextInput accessibilityLabel="Missing word or phrase" placeholder="Your answer" placeholderTextColor="#525252"
       value={text} onChangeText={setText} editable={!revealed} autoCorrect={false}
       style={styles.input} onSubmitEditing={() => { if (text.trim()) onAnswer(text); }} />

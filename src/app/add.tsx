@@ -26,6 +26,8 @@ const LANGUAGE_PLACEHOLDERS: Record<LanguageCode, string> = {
   pa: "ਲਿਖਣ ਲਈ ਟੈਪ ਕਰੋ",
   hi: "टेक्स्ट दर्ज करने के लिए टैप करें",
   ar: "اضغط لإدخال النص",
+  sr: "Додирните да унесете текст",
+  ne: "पाठ प्रविष्ट गर्न ट्याप गर्नुहोस्",
 };
 
 function LanguageSelector({

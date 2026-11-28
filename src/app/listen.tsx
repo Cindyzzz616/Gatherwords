@@ -1,6 +1,5 @@
 import { AudioModule, RecordingPresets, setAudioModeAsync, useAudioRecorder, useAudioRecorderState } from "expo-audio";
 import AsyncStorage from "@react-native-async-storage/async-storage";
-import { File } from "expo-file-system";
 import { SymbolView } from "expo-symbols";
 import { useEffect, useState } from "react";
 import { Alert, Pressable, StyleSheet, Text, View } from "react-native";
@@ -9,7 +8,7 @@ import { SafeAreaView, useSafeAreaInsets } from "react-native-safe-area-context"
 import { ensureUser } from "@/lib/ensureUser";
 import { addListenEncounter } from "@/lib/encounters";
 import { LANGUAGES, type LanguageCode } from "@/lib/languages";
-import { uploadCompressedRecording } from "@/lib/recordings";
+import { readRecording, uploadCompressedRecording } from "@/lib/recordings";
 import { loadUserLanguages } from "@/lib/userLanguages";
 
 const TRANSCRIPTION_URL = process.env.EXPO_PUBLIC_TRANSCRIPTION_URL;
@@ -107,7 +106,8 @@ export default function ListenPage() {
     setMessageKind(null);
     try {
       const formData = new FormData();
-      formData.append("audio", new File(uri));
+      const { audio, extension } = await readRecording(uri);
+      formData.append("audio", audio, `recording.${extension}`);
       formData.append("language", selectedLanguage);
 
       const user = await ensureUser();

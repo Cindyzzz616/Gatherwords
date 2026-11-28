@@ -4,7 +4,7 @@ import { File } from "expo-file-system";
 import * as ImagePicker from "expo-image-picker";
 import { SymbolView } from "expo-symbols";
 import { useEffect, useRef, useState } from "react";
-import { Alert, Image, Pressable, StyleSheet, Text, View } from "react-native";
+import { Alert, Image, Platform, Pressable, StyleSheet, Text, View } from "react-native";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
 
 import { ensureUser } from "@/lib/ensureUser";
@@ -16,6 +16,31 @@ const LOOK_LANGUAGE_KEY = "look-language";
 
 type ImageSize = { width: number; height: number };
 type OcrBox = { id: string; text: string; left: number; top: number; height: number };
+
+async function imageUriToBase64(uri: string): Promise<string> {
+  if (Platform.OS !== "web") return new File(uri).base64();
+
+  const response = await fetch(uri);
+  if (!response.ok) throw new Error("Could not read the selected image.");
+  const blob = await response.blob();
+  return new Promise((resolve, reject) => {
+    const reader = new FileReader();
+    reader.onload = () => {
+      if (typeof reader.result !== "string") {
+        reject(new Error("Could not read the selected image."));
+        return;
+      }
+      const separatorIndex = reader.result.indexOf(",");
+      if (separatorIndex < 0) {
+        reject(new Error("Could not read the selected image."));
+        return;
+      }
+      resolve(reader.result.slice(separatorIndex + 1));
+    };
+    reader.onerror = () => reject(reader.error ?? new Error("Could not read the selected image."));
+    reader.readAsDataURL(blob);
+  });
+}
 
 export default function LookPage() {
   const insets = useSafeAreaInsets();
@@ -85,7 +110,7 @@ export default function LookPage() {
 
     setOcrLoading(true);
     try {
-      const content = await new File(uri).base64();
+      const content = await imageUriToBase64(uri);
       const response = await fetch(`https://vision.googleapis.com/v1/images:annotate?key=${apiKey}`, {
         method: "POST",
         headers: { "Content-Type": "application/json" },

@@ -8,6 +8,7 @@ import { useSafeAreaInsets } from "react-native-safe-area-context";
 
 import { auth } from "@/lib/firebaseAuth";
 import { loadUsername, logInWithEmail, logOut, signInWithGoogle, signUpWithEmail } from "@/lib/account";
+import { hasPendingGuestMerge, retryPendingGuestMerge } from "@/lib/accountMigration";
 import { ensureUser } from "@/lib/ensureUser";
 import { LANGUAGES, type LanguageCode, type LanguageField, type UserLanguages } from "@/lib/languages";
 import { loadUserLanguages, saveUserLanguages } from "@/lib/userLanguages";
@@ -31,6 +32,7 @@ export function AccountSection({
   const [password, setPassword] = useState("");
   const [signupUsername, setSignupUsername] = useState("");
   const [accountError, setAccountError] = useState<string | null>(null);
+  const [mergeStatus, setMergeStatus] = useState<string | null>(null);
   const [busy, setBusy] = useState(false);
 
   useEffect(() => {
@@ -80,13 +82,37 @@ export function AccountSection({
     }
     setBusy(true);
     setAccountError(null);
+    setMergeStatus(null);
     try {
       const nextUser = await signInWithGoogle(mode === "signup" ? signupUsername : undefined);
       setUsername(await loadUsername(nextUser.uid));
       onAuthenticated(nextUser.uid);
       setMode(null);
     } catch (error) {
-      setAccountError(error instanceof Error ? error.message : "Couldn’t complete Google sign-in.");
+      const message = error instanceof Error ? error.message : "Couldn’t complete Google sign-in.";
+      const signedInUser = auth.currentUser;
+      if (signedInUser && !signedInUser.isAnonymous) {
+        onAuthenticated(signedInUser.uid);
+        setMode(null);
+        setMergeStatus(message);
+      } else {
+        setAccountError(message);
+      }
+    } finally {
+      setBusy(false);
+    }
+  }
+
+  async function retryGuestMerge() {
+    if (!user || !hasPendingGuestMerge(user.uid)) return;
+    setBusy(true);
+    setMergeStatus(null);
+    try {
+      await retryPendingGuestMerge(user.uid);
+      setMergeStatus("Guest data was merged successfully.");
+    } catch (error) {
+      const detail = error instanceof Error ? error.message : "Unknown migration error.";
+      setMergeStatus(`Guest data is still not fully merged. You can retry. ${detail}`);
     } finally {
       setBusy(false);
     }
@@ -96,6 +122,7 @@ export function AccountSection({
     setBusy(true);
     try {
       await logOut();
+      setMergeStatus(null);
       onSignedOut();
     } catch (error) {
       setAccountError(error instanceof Error ? error.message : "Couldn’t log out.");
@@ -109,6 +136,17 @@ export function AccountSection({
       <View style={styles.accountSection}>
         <Text style={styles.sectionTitle}>Account</Text>
         <Text style={styles.username}>{username ?? user.displayName ?? user.email ?? "Signed in"}</Text>
+        {mergeStatus && <Text accessibilityRole="alert" style={styles.error}>{mergeStatus}</Text>}
+        {hasPendingGuestMerge(user.uid) && (
+          <Pressable
+            accessibilityRole="button"
+            disabled={busy}
+            onPress={() => void retryGuestMerge()}
+            style={styles.secondaryButton}
+          >
+            <Text style={styles.secondaryButtonText}>Retry guest data merge</Text>
+          </Pressable>
+        )}
         <Pressable accessibilityRole="button" disabled={busy} onPress={() => void signOutAccount()} style={styles.secondaryButton}>
           <Text style={styles.secondaryButtonText}>Log out</Text>
         </Pressable>

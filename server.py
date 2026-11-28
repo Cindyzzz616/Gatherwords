@@ -11,21 +11,36 @@ import urllib.request
 
 import certifi
 import firebase_admin
-from fastapi import FastAPI, File, Form, HTTPException, Request, UploadFile
-from firebase_admin import firestore
+from fastapi import FastAPI, File, Form, Header, HTTPException, Request, UploadFile
+from fastapi.middleware.cors import CORSMiddleware
+from firebase_admin import auth as firebase_auth, firestore
 from faster_whisper import WhisperModel
-from pydantic import BaseModel
+from pydantic import BaseModel, Field
 from practice_api import router as practice_router
 
 app = FastAPI()
+app.add_middleware(
+    CORSMiddleware,
+    allow_origins=[
+        "https://gatherwords.expo.app",
+        "http://localhost:8081",
+        "http://localhost:19006",
+    ],
+    allow_origin_regex=(
+        r"^https://gatherwords--[a-z0-9-]+\.expo\.app$"
+        r"|^http://(localhost|127\.0\.0\.1|192\.168\.\d{1,3}\.\d{1,3})(:\d+)?$"
+    ),
+    allow_methods=["GET", "POST"],
+    allow_headers=["Authorization", "Content-Type"],
+)
 app.include_router(practice_router)
 model = WhisperModel("small", device="cpu", compute_type="int8")
 
 
 class LinqSendRequest(BaseModel):
+    contactId: str = Field(min_length=1, max_length=1500, pattern=r"^[^/]+$")
     phoneNumber: str
     text: str
-    chatId: str | None = None
 
 
 def linq_request(url: str, payload: dict):
@@ -90,13 +105,36 @@ def get_firestore_client():
     return firestore.client()
 
 
+def get_authenticated_user_id(authorization: str) -> str:
+    if not authorization.startswith("Bearer "):
+        raise HTTPException(status_code=401, detail="Sign in to use this service.")
+
+    try:
+        try:
+            firebase_admin.get_app()
+        except ValueError:
+            firebase_admin.initialize_app()
+        decoded_token = firebase_auth.verify_id_token(authorization[7:])
+    except (ValueError, firebase_auth.InvalidIdTokenError) as error:
+        raise HTTPException(status_code=401, detail="Your session expired. Sign in again.") from error
+
+    user_id = decoded_token.get("uid")
+    if not isinstance(user_id, str) or not user_id:
+        raise HTTPException(status_code=401, detail="Your session is invalid. Sign in again.")
+    return user_id
+
+
 @app.get("/health")
 async def health():
     return {"status": "ok"}
 
 
 @app.post("/linq/send")
-async def send_linq_message(message: LinqSendRequest):
+async def send_linq_message(
+    message: LinqSendRequest,
+    authorization: str = Header(default=""),
+):
+    user_id = get_authenticated_user_id(authorization)
     phone_number = message.phoneNumber.strip()
     text = message.text.strip()
     if not phone_number.startswith("+") or not phone_number[1:].isdigit():
@@ -104,10 +142,25 @@ async def send_linq_message(message: LinqSendRequest):
     if not text:
         raise HTTPException(status_code=400, detail="Enter a message.")
 
+    contact = (
+        get_firestore_client()
+        .collection("users")
+        .document(user_id)
+        .collection("contacts")
+        .document(message.contactId)
+        .get()
+    )
+    if not contact.exists:
+        raise HTTPException(status_code=404, detail="Contact not found.")
+    contact_data = contact.to_dict() or {}
+    if contact_data.get("phoneNumber") != phone_number:
+        raise HTTPException(status_code=403, detail="This phone number does not match your contact.")
+
     content = {"parts": [{"type": "text", "value": text}]}
-    if message.chatId:
+    chat_id = contact_data.get("linqChatId")
+    if isinstance(chat_id, str) and chat_id:
         result = linq_request(
-            f"https://api.linqapp.com/api/partner/v3/chats/{message.chatId}/messages",
+            f"https://api.linqapp.com/api/partner/v3/chats/{chat_id}/messages",
             {"message": content},
         )
     else:
@@ -179,7 +232,12 @@ async def receive_linq_webhook(request: Request):
 
 
 @app.post("/transcribe")
-async def transcribe(audio: UploadFile = File(...), language: str = Form("en")):
+async def transcribe(
+    audio: UploadFile = File(...),
+    language: str = Form("en"),
+    authorization: str = Header(default=""),
+):
+    get_authenticated_user_id(authorization)
     suffix = os.path.splitext(audio.filename or ".m4a")[1]
     path = ""
 

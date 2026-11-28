@@ -110,7 +110,13 @@ export default function ListenPage() {
       formData.append("audio", new File(uri));
       formData.append("language", selectedLanguage);
 
-      const response = await fetch(`${TRANSCRIPTION_URL}/transcribe`, { method: "POST", body: formData });
+      const user = await ensureUser();
+      const idToken = await user.getIdToken();
+      const response = await fetch(`${TRANSCRIPTION_URL}/transcribe`, {
+        method: "POST",
+        headers: { Authorization: `Bearer ${idToken}` },
+        body: formData,
+      });
       const result = await response.json() as { text?: string; detail?: string };
       if (!response.ok || !result.text) {
         throw new Error(result.detail ?? "Transcription failed.");

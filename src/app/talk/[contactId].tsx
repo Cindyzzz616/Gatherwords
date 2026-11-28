@@ -243,7 +243,7 @@ export default function ConversationPage() {
     setSending(true);
     try {
       const user = await ensureUser();
-      const result = await sendLinqMessage({ phoneNumber, text: message, chatId: chatId.current });
+      const result = await sendLinqMessage({ contactId, phoneNumber, text: message });
       if (result.chatId && result.chatId !== chatId.current) {
         chatId.current = result.chatId;
         await saveContactChatId(user.uid, contactId, result.chatId);

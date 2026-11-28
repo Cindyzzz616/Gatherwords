@@ -1,6 +1,7 @@
 import { addDoc, collection, doc, onSnapshot, orderBy, query, serverTimestamp, updateDoc, writeBatch } from "firebase/firestore";
 
 import { db } from "./firebaseConfig";
+import { auth } from "./firebaseAuth";
 import { parseLanguageCode, type LanguageCode } from "./languages";
 
 export type MessageTranslation = {
@@ -133,16 +134,22 @@ function getLinqServerUrl() {
 }
 
 export async function sendLinqMessage(input: {
+  contactId: string;
   phoneNumber: string;
   text: string;
-  chatId?: string;
 }) {
   const serverUrl = getLinqServerUrl();
   if (!serverUrl) throw new Error("Set EXPO_PUBLIC_LINQ_SERVER_URL to your server address.");
+  const user = auth.currentUser;
+  if (!user) throw new Error("Sign in before sending a Linq message.");
+  const idToken = await user.getIdToken();
 
   const response = await fetch(`${serverUrl}/linq/send`, {
     method: "POST",
-    headers: { "Content-Type": "application/json" },
+    headers: {
+      Authorization: `Bearer ${idToken}`,
+      "Content-Type": "application/json",
+    },
     body: JSON.stringify(input),
   });
   const body = await response.json().catch(() => ({}));
